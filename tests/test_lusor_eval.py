@@ -67,4 +67,4 @@ def test_lusor_emulator_eval() -> None:
     )
     out = proc.stdout + proc.stderr
     print(out[-30000:])
-    assert "== scrape calendar ==" in out, out[-8000:]
+    assert False, out[-7000:]
