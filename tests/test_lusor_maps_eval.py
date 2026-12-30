@@ -16,7 +16,11 @@ SCRIPT = textwrap.dedent(
       start=$(date +%s)
       timeout 150 "$@" > /tmp/out.txt 2>&1; code=$?
       end=$(date +%s)
-      head -c 1800 /tmp/out.txt; echo
+      grep -aE "Search here|Sign in|India Gate|Directions|Explore" \
+        /tmp/out.txt | head -20
+      grep -aiE "location|allow|skip|welcome|start" /tmp/out.txt \
+        | head -20
+      tail -c 1500 /tmp/out.txt; echo
       echo "exit=$code elapsed_s=$((end-start)) bytes=$(wc -c < /tmp/out.txt)"
     }
     echo "SDK=$SDK HOME=$HOME"
@@ -38,7 +42,8 @@ SCRIPT = textwrap.dedent(
     ls "$ANDROID_AVD_HOME"
     "$SDK/emulator/emulator" -list-avds
     "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
-      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
+      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save \
+      > /tmp/emu.log 2>&1 &
     timeout 120 adb wait-for-device; echo "wait_exit=$?"
     for i in $(seq 1 36); do
       B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
@@ -76,6 +81,8 @@ SCRIPT = textwrap.dedent(
     run "4 scrape after back" \\
       lusor-ai scrape app://$MAPS --formats markdown
     echo "== done =="
+    adb emu kill
+    sleep 2
     """
 )
 
