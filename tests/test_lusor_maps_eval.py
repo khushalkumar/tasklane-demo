@@ -19,10 +19,17 @@ SCRIPT = textwrap.dedent(
       head -c 1800 /tmp/out.txt; echo
       echo "exit=$code elapsed_s=$((end-start)) bytes=$(wc -c < /tmp/out.txt)"
     }
+    echo "SDK=$SDK HOME=$HOME"
     yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1
     "$BIN/sdkmanager" platform-tools emulator "$IMG" 2>&1 | tail -3
+    export PATH="$SDK/platform-tools:$SDK/emulator:$BIN:$PATH"
+    export ANDROID_AVD_HOME="$HOME/.android/avd"
+    mkdir -p "$ANDROID_AVD_HOME"
+    which adb emulator avdmanager
     echo no | "$BIN/avdmanager" create avd -n lusor -k "$IMG" \\
-      -d pixel_6 --force 2>&1 | tail -3
+      -d pixel_6 --force
+    ls "$ANDROID_AVD_HOME"
+    "$SDK/emulator/emulator" -list-avds
     "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
       -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
     adb wait-for-device
