@@ -50,9 +50,11 @@ SCRIPT = textwrap.dedent(
     sleep 8
     run "2 scrape geo place search" \\
       lusor-ai scrape app://$MAPS --formats markdown
-    adb shell am start -a android.intent.action.VIEW \\
-      -d "https://www.google.com/maps/dir/?api=1\&origin=Connaught+Place+New+Delhi\&destination=India+Gate+New+Delhi\&travelmode=driving" \\
-      -p $MAPS
+    DIR="https://www.google.com/maps/dir/?api=1"
+    DIR="$DIR\\&origin=Connaught+Place+New+Delhi"
+    DIR="$DIR\\&destination=India+Gate+New+Delhi"
+    DIR="$DIR\\&travelmode=driving"
+    adb shell am start -a android.intent.action.VIEW -d "$DIR" -p $MAPS
     sleep 8
     run "3 scrape directions preview no Start" \\
       lusor-ai scrape app://$MAPS --formats markdown
