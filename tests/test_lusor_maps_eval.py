@@ -67,19 +67,22 @@ SCRIPT = textwrap.dedent(
     adb shell am start -a android.intent.action.VIEW \\
       -d "geo:28.6129,77.2295?q=India+Gate" -p $MAPS
     sleep 8
-    run "2 scrape geo place search" \\
-      lusor-ai scrape app://$MAPS --formats markdown
+    run "2 interact state geo place" \\
+      lusor-ai interact app://$MAPS --direct '[{"type":"state"}]' \\
+      --formats markdown
     DIR="https://www.google.com/maps/dir/?api=1"
     DIR="$DIR\\&origin=Connaught+Place+New+Delhi"
     DIR="$DIR\\&destination=India+Gate+New+Delhi"
     DIR="$DIR\\&travelmode=driving"
     adb shell am start -a android.intent.action.VIEW -d "$DIR" -p $MAPS
     sleep 8
-    run "3 scrape directions preview no Start" \\
-      lusor-ai scrape app://$MAPS --formats markdown
+    run "3 interact state directions preview" \\
+      lusor-ai interact app://$MAPS --direct '[{"type":"state"}]' \\
+      --formats markdown
     adb shell input keyevent 4; sleep 3
-    run "4 scrape after back" \\
-      lusor-ai scrape app://$MAPS --formats markdown
+    run "4 interact state after back" \\
+      lusor-ai interact app://$MAPS --direct '[{"type":"state"}]' \\
+      --formats markdown
     echo "== done =="
     adb emu kill
     sleep 2
