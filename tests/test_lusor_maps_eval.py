@@ -1,0 +1,79 @@
+import os
+import subprocess
+import textwrap
+
+SCRIPT = textwrap.dedent(
+    """
+    set +e
+    SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+    BIN="$SDK/cmdline-tools/latest/bin"
+    IMG="system-images;android-34;google_apis;x86_64"
+    MAPS=com.google.android.apps.maps
+    run() {
+      name="$1"; shift
+      echo "== TASK $name =="
+      echo "cmd: $*"
+      start=$(date +%s)
+      timeout 150 "$@" > /tmp/out.txt 2>&1; code=$?
+      end=$(date +%s)
+      head -c 1800 /tmp/out.txt; echo
+      echo "exit=$code elapsed_s=$((end-start)) bytes=$(wc -c < /tmp/out.txt)"
+    }
+    yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1
+    "$BIN/sdkmanager" platform-tools emulator "$IMG" 2>&1 | tail -3
+    echo no | "$BIN/avdmanager" create avd -n lusor -k "$IMG" \\
+      -d pixel_6 --force 2>&1 | tail -3
+    "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
+      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
+    adb wait-for-device
+    for i in $(seq 1 60); do
+      B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
+      [ "$B" = "1" ] && break
+      sleep 5
+    done
+    echo "boot_completed=$B"
+    echo "model=$(adb shell getprop ro.product.model)"
+    echo "android=$(adb shell getprop ro.build.version.release)"
+    echo "sdk=$(adb shell getprop ro.build.version.sdk)"
+    adb shell pm list packages | grep -E "maps|chrome" | sort
+    adb shell dumpsys package $MAPS | grep -m1 versionName
+    echo "location_mode=$(adb shell settings get secure location_mode)"
+    npm install -g lusor-ai 2>&1 | tail -3
+    lusor-ai --version
+    run "0 devices" lusor-ai devices
+    adb shell pm clear $MAPS
+    sleep 2
+    run "1 cold scrape signed out" \\
+      lusor-ai scrape app://$MAPS --formats markdown
+    adb shell am start -a android.intent.action.VIEW \\
+      -d "geo:28.6129,77.2295?q=India+Gate" -p $MAPS
+    sleep 8
+    run "2 scrape geo place search" \\
+      lusor-ai scrape app://$MAPS --formats markdown
+    adb shell am start -a android.intent.action.VIEW \\
+      -d "https://www.google.com/maps/dir/?api=1\&origin=Connaught+Place+New+Delhi\&destination=India+Gate+New+Delhi\&travelmode=driving" \\
+      -p $MAPS
+    sleep 8
+    run "3 scrape directions preview no Start" \\
+      lusor-ai scrape app://$MAPS --formats markdown
+    adb shell input keyevent 4; sleep 3
+    run "4 scrape after back" \\
+      lusor-ai scrape app://$MAPS --formats markdown
+    echo "== done =="
+    """
+)
+
+
+def test_lusor_maps_emulator_eval() -> None:
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    proc = subprocess.run(
+        ["bash", "-c", SCRIPT],
+        capture_output=True,
+        text=True,
+        timeout=540,
+        check=False,
+    )
+    out = proc.stdout + proc.stderr
+    print(out[-30000:])
+    raise AssertionError(out[-7000:])
