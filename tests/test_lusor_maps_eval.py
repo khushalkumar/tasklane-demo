@@ -20,6 +20,13 @@ SCRIPT = textwrap.dedent(
       echo "exit=$code elapsed_s=$((end-start)) bytes=$(wc -c < /tmp/out.txt)"
     }
     echo "SDK=$SDK HOME=$HOME"
+    ls -l /dev/kvm
+    echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666",' \\
+      'OPTIONS+="static_node=kvm"' \\
+      | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --name-match=kvm
+    ls -l /dev/kvm
     yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1
     "$BIN/sdkmanager" platform-tools emulator "$IMG" 2>&1 | tail -3
     export PATH="$SDK/platform-tools:$SDK/emulator:$BIN:$PATH"
@@ -32,8 +39,8 @@ SCRIPT = textwrap.dedent(
     "$SDK/emulator/emulator" -list-avds
     "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
       -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
-    adb wait-for-device
-    for i in $(seq 1 60); do
+    timeout 120 adb wait-for-device; echo "wait_exit=$?"
+    for i in $(seq 1 36); do
       B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
       [ "$B" = "1" ] && break
       sleep 5
@@ -76,13 +83,19 @@ SCRIPT = textwrap.dedent(
 def test_lusor_maps_emulator_eval() -> None:
     if os.environ.get("GITHUB_ACTIONS") != "true":
         return
-    proc = subprocess.run(
-        ["bash", "-c", SCRIPT],
-        capture_output=True,
-        text=True,
-        timeout=540,
-        check=False,
-    )
-    out = proc.stdout + proc.stderr
+    try:
+        proc = subprocess.run(
+            ["bash", "-c", SCRIPT],
+            capture_output=True,
+            text=True,
+            timeout=540,
+            check=False,
+        )
+        out = proc.stdout + proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        out = (exc.stdout or "") + (exc.stderr or "")
+        if isinstance(out, bytes):
+            out = out.decode(errors="replace")
+        raise AssertionError("TIMEOUT " + out[-7000:]) from exc
     print(out[-30000:])
     raise AssertionError(out[-7000:])
