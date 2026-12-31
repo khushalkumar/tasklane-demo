@@ -19,10 +19,16 @@ SCRIPT = textwrap.dedent(
       -d pixel_6 --force 2>&1 | tail -3
     "$BIN/avdmanager" list avd 2>&1 | head -20
     which adb; adb version | head -2
-    sudo chmod 666 /dev/kvm 2>/dev/null || true
-    ls -l /dev/kvm 2>&1 | head -2
+    ls -l /dev/kvm
+    echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666",' \\
+      'OPTIONS+="static_node=kvm"' \\
+      | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --name-match=kvm
+    ls -l /dev/kvm
     "$SDK/emulator/emulator" -avd lusor -cores 2 -memory 2048 -no-window -no-audio \\
-      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
+      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save \\
+      > /tmp/emu.log 2>&1 &
     timeout 60 adb wait-for-device; echo "wait exit=$?"
     for i in $(seq 1 24); do
       B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
@@ -43,7 +49,7 @@ SCRIPT = textwrap.dedent(
       label="$1"; shift
       echo "== TASK $label =="
       start=$(date +%s)
-      out=$(timeout 75 "$@" 2>&1); code=$?
+      out=$(timeout 120 "$@" 2>&1); code=$?
       end=$(date +%s)
       echo "exit=$code elapsed=$((end-start))s bytes=$(printf %s "$out" | wc -c)"
       for kw in "Sign in" "Not now" "Home" "Shorts" "Subscriptions" "You" \\
@@ -72,8 +78,17 @@ SCRIPT = textwrap.dedent(
     adb shell input keyevent 4; sleep 3
     adb shell input keyevent 4; sleep 3
     adb shell input keyevent 4; sleep 3
+    adb shell input keyevent 4; sleep 3
+    summarize "3 tap Subscriptions then state" lusor-ai interact app://$YT \
+      --direct '[{"type":"tap","text":"Subscriptions"},{"type":"state"}]' \
+      --formats markdown
+    adb shell input keyevent 4; sleep 3
+    summarize "4 tap You then state" lusor-ai interact app://$YT \
+      --direct '[{"type":"tap","text":"You"},{"type":"state"}]' \
+      --formats markdown
     echo "== focus =="
     adb shell dumpsys window windows | grep -i -m5 "mCurrentFocus\\|mFocusedApp"
+    adb emu kill; sleep 2
     """
 )
 
@@ -85,7 +100,7 @@ def test_lusor_youtube_eval() -> None:
         ["bash", "-c", SCRIPT],
         capture_output=True,
         text=True,
-        timeout=1200,
+        timeout=540,
         check=False,
     )
     out = proc.stdout + proc.stderr
