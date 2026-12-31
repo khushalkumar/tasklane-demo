@@ -36,7 +36,7 @@ SCRIPT = textwrap.dedent(
       label="$1"; shift
       echo "== TASK $label =="
       start=$(date +%s)
-      out=$(timeout 180 "$@" 2>&1); code=$?
+      out=$(timeout 150 "$@" 2>&1); code=$?
       end=$(date +%s)
       echo "exit=$code elapsed=$((end-start))s bytes=$(printf %s "$out" | wc -c)"
       for kw in "Sign in" "Not now" "Home" "Shorts" "Subscriptions" "You" \\
@@ -46,7 +46,11 @@ SCRIPT = textwrap.dedent(
         echo "kw[$kw]=$n"
       done
       echo "-- matched lines (truncated) --"
-      printf %s "$out" | grep -E "Sign in|Not now|Shorts|Subscriptions|Premium|Before you continue|notifications|History|Watch later|error|Error" | head -25 | cut -c1-220
+      printf %s "$out" | grep -E \\
+        "Sign in|Not now|Shorts|Subscriptions|Premium|notifications" \\
+        | head -25 | cut -c1-220
+      printf %s "$out" | grep -E "Before you continue|History|Watch later" \\
+        | head -10 | cut -c1-220
       echo "-- first lines --"
       printf %s "$out" | head -20 | cut -c1-220
     }
