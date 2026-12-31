@@ -10,14 +10,19 @@ SCRIPT = textwrap.dedent(
     IMG="system-images;android-34;google_apis;x86_64"
     YT=com.google.android.youtube
     echo "SDK=$SDK"
+    export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+    export ANDROID_AVD_HOME="$HOME/.android/avd"
+    mkdir -p "$ANDROID_AVD_HOME"
     yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1
     "$BIN/sdkmanager" platform-tools emulator "$IMG" 2>&1 | tail -3
     echo no | "$BIN/avdmanager" create avd -n lusor -k "$IMG" \\
       -d pixel_6 --force 2>&1 | tail -3
+    "$BIN/avdmanager" list avd 2>&1 | head -20
+    which adb; adb version | head -2
     "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
       -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
     adb wait-for-device
-    for i in $(seq 1 60); do
+    for i in $(seq 1 36); do
       B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
       echo "boot=$B $i"
       [ "$B" = "1" ] && break
@@ -71,8 +76,6 @@ SCRIPT = textwrap.dedent(
       --direct '[{"type":"tap","text":"You"},{"type":"state"}]' \\
       --formats markdown
     adb shell input keyevent 4; sleep 3
-    summarize "5 back then state" lusor-ai interact app://$YT \\
-      --direct '[{"type":"state"}]' --formats markdown
     echo "== focus =="
     adb shell dumpsys window windows | grep -i -m5 "mCurrentFocus\\|mFocusedApp"
     """
