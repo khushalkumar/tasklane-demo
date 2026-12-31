@@ -19,10 +19,12 @@ SCRIPT = textwrap.dedent(
       -d pixel_6 --force 2>&1 | tail -3
     "$BIN/avdmanager" list avd 2>&1 | head -20
     which adb; adb version | head -2
-    "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
+    sudo chmod 666 /dev/kvm 2>/dev/null || true
+    ls -l /dev/kvm 2>&1 | head -2
+    "$SDK/emulator/emulator" -avd lusor -cores 2 -memory 2048 -no-window -no-audio \\
       -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
-    adb wait-for-device
-    for i in $(seq 1 36); do
+    timeout 60 adb wait-for-device; echo "wait exit=$?"
+    for i in $(seq 1 24); do
       B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
       echo "boot=$B $i"
       [ "$B" = "1" ] && break
@@ -41,7 +43,7 @@ SCRIPT = textwrap.dedent(
       label="$1"; shift
       echo "== TASK $label =="
       start=$(date +%s)
-      out=$(timeout 150 "$@" 2>&1); code=$?
+      out=$(timeout 75 "$@" 2>&1); code=$?
       end=$(date +%s)
       echo "exit=$code elapsed=$((end-start))s bytes=$(printf %s "$out" | wc -c)"
       for kw in "Sign in" "Not now" "Home" "Shorts" "Subscriptions" "You" \\
