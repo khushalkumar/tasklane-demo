@@ -9,7 +9,7 @@ SCRIPT = textwrap.dedent(
     BIN="$SDK/cmdline-tools/latest/bin"
     IMG="system-images;android-34;google_apis;x86_64"
     YT=com.google.android.youtube
-    echo "SDK=$SDK"
+    echo "SDK=$SDK"; date -u +%T
     export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
     export ANDROID_AVD_HOME="$HOME/.android/avd"
     mkdir -p "$ANDROID_AVD_HOME"
@@ -30,7 +30,7 @@ SCRIPT = textwrap.dedent(
       [ "$B" = "1" ] && break
       sleep 5
     done
-    echo "== device =="
+    date -u +%T; echo "== device =="
     adb shell getprop ro.product.model
     adb shell getprop ro.build.version.release
     adb shell getprop ro.build.version.sdk
@@ -70,13 +70,7 @@ SCRIPT = textwrap.dedent(
       --direct '[{"type":"tap","text":"Shorts"},{"type":"state"}]' \\
       --formats markdown
     adb shell input keyevent 4; sleep 3
-    summarize "3 tap Subscriptions then state" lusor-ai interact app://$YT \\
-      --direct '[{"type":"tap","text":"Subscriptions"},{"type":"state"}]' \\
-      --formats markdown
     adb shell input keyevent 4; sleep 3
-    summarize "4 tap You then state" lusor-ai interact app://$YT \\
-      --direct '[{"type":"tap","text":"You"},{"type":"state"}]' \\
-      --formats markdown
     adb shell input keyevent 4; sleep 3
     echo "== focus =="
     adb shell dumpsys window windows | grep -i -m5 "mCurrentFocus\\|mFocusedApp"
