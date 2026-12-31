@@ -1,0 +1,90 @@
+import os
+import subprocess
+import textwrap
+
+SCRIPT = textwrap.dedent(
+    """
+    set +e
+    SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+    BIN="$SDK/cmdline-tools/latest/bin"
+    IMG="system-images;android-34;google_apis;x86_64"
+    YT=com.google.android.youtube
+    echo "SDK=$SDK"
+    yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1
+    "$BIN/sdkmanager" platform-tools emulator "$IMG" 2>&1 | tail -3
+    echo no | "$BIN/avdmanager" create avd -n lusor -k "$IMG" \\
+      -d pixel_6 --force 2>&1 | tail -3
+    "$SDK/emulator/emulator" -avd lusor -no-window -no-audio \\
+      -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save &
+    adb wait-for-device
+    for i in $(seq 1 60); do
+      B=$(adb shell getprop sys.boot_completed | tr -d '\\r')
+      echo "boot=$B $i"
+      [ "$B" = "1" ] && break
+      sleep 5
+    done
+    echo "== device =="
+    adb shell getprop ro.product.model
+    adb shell getprop ro.build.version.release
+    adb shell getprop ro.build.version.sdk
+    echo "== youtube package =="
+    adb shell pm list packages | grep -i youtube
+    adb shell dumpsys package $YT | grep -m1 versionName
+    npm install -g lusor-ai 2>&1 | tail -3
+    lusor-ai --version
+    summarize() {
+      label="$1"; shift
+      echo "== TASK $label =="
+      start=$(date +%s)
+      out=$(timeout 180 "$@" 2>&1); code=$?
+      end=$(date +%s)
+      echo "exit=$code elapsed=$((end-start))s bytes=$(printf %s "$out" | wc -c)"
+      for kw in "Sign in" "Not now" "Home" "Shorts" "Subscriptions" "You" \\
+          "Search" "Premium" "No thanks" "Before you continue" \\
+          "Turn on notifications" "History" "Watch later" "error" "Error"; do
+        n=$(printf %s "$out" | grep -c -F "$kw")
+        echo "kw[$kw]=$n"
+      done
+      echo "-- matched lines (truncated) --"
+      printf %s "$out" | grep -E "Sign in|Not now|Shorts|Subscriptions|Premium|Before you continue|notifications|History|Watch later|error|Error" | head -25 | cut -c1-220
+      echo "-- first lines --"
+      printf %s "$out" | head -20 | cut -c1-220
+    }
+    summarize "0 devices" lusor-ai devices
+    adb shell pm clear $YT
+    sleep 2
+    summarize "1 cold state signed out" lusor-ai interact app://$YT \\
+      --direct '[{"type":"state"}]' --formats markdown
+    summarize "2 tap Shorts then state" lusor-ai interact app://$YT \\
+      --direct '[{"type":"tap","text":"Shorts"},{"type":"state"}]' \\
+      --formats markdown
+    adb shell input keyevent 4; sleep 3
+    summarize "3 tap Subscriptions then state" lusor-ai interact app://$YT \\
+      --direct '[{"type":"tap","text":"Subscriptions"},{"type":"state"}]' \\
+      --formats markdown
+    adb shell input keyevent 4; sleep 3
+    summarize "4 tap You then state" lusor-ai interact app://$YT \\
+      --direct '[{"type":"tap","text":"You"},{"type":"state"}]' \\
+      --formats markdown
+    adb shell input keyevent 4; sleep 3
+    summarize "5 back then state" lusor-ai interact app://$YT \\
+      --direct '[{"type":"state"}]' --formats markdown
+    echo "== focus =="
+    adb shell dumpsys window windows | grep -i -m5 "mCurrentFocus\\|mFocusedApp"
+    """
+)
+
+
+def test_lusor_youtube_eval() -> None:
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    proc = subprocess.run(
+        ["bash", "-c", SCRIPT],
+        capture_output=True,
+        text=True,
+        timeout=1200,
+        check=False,
+    )
+    out = proc.stdout + proc.stderr
+    print(out[-30000:])
+    raise AssertionError(out[-12000:])
